@@ -258,6 +258,55 @@ describe('move', () => {
     expect(moveItems).not.toHaveBeenCalled();
   });
 
+  it('moves only the selected items still in the list when one vanished before picking', async () => {
+    await renderWithClient(<ListDetail />);
+    await longPress('우유');
+    await fireEvent.press(await screen.findByText('빵'));
+    await fireEvent.press(await screen.findByRole('button', { name: '선택 항목 이동' }));
+    expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
+    items.mockResolvedValue([item({ id: 'i2', name: '빵' })]);
+    await client.invalidateQueries({ queryKey: qk.items('l1') });
+    await waitFor(() => expect(screen.queryByText('우유')).toBeNull());
+    await fireEvent.press(screen.getByRole('button', { name: '쿠팡' }));
+    await waitFor(() => expect(moveItems).toHaveBeenCalledWith('l2', ['i2'], 'l1'));
+  });
+
+  it('does not move when the only selected item vanished and a list is picked while the sheet closes', async () => {
+    await renderWithClient(<ListDetail />);
+    await longPress('우유');
+    await fireEvent.press(await screen.findByRole('button', { name: '선택 항목 이동' }));
+    const target = await screen.findByRole('button', { name: '쿠팡' });
+    const release = holdSheetDismissals();
+    items.mockResolvedValue([item({ id: 'i2', name: '빵' })]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.items('l1') });
+    });
+    await waitFor(() => expect(screen.queryByText(/개 선택됨/)).toBeNull());
+    // 닫는 중에도 그려져 있는 목록 버튼을 누른다.
+    expect(closingSheetCount()).toBe(1);
+    await fireEvent.press(screen.queryByRole('button', { name: '쿠팡' }) ?? target);
+    await release();
+    // mutation은 비동기로 나가므로 큐가 빌 때까지 기다린 뒤 확인한다.
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(client.getMutationCache().getAll()).toHaveLength(0);
+    expect(moveItems).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selection and moves nothing when the move sheet is dismissed', async () => {
+    await renderWithClient(<ListDetail />);
+    await longPress('우유');
+    await fireEvent.press(await screen.findByRole('button', { name: '선택 항목 이동' }));
+    expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
+    await dismissSheetByUser();
+    await waitFor(() => expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull());
+    expect(moveItems).not.toHaveBeenCalled();
+    expect(screen.getByText('1개 선택됨')).toBeTruthy();
+    // 다시 열면 같은 선택으로 옮길 수 있다.
+    await fireEvent.press(screen.getByRole('button', { name: '선택 항목 이동' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '쿠팡' }));
+    await waitFor(() => expect(moveItems).toHaveBeenCalledWith('l2', ['i1'], 'l1'));
+  });
+
   it('moves from the inbox to other lists without offering itself', async () => {
     mockParams = { id: 'inbox' };
     items.mockResolvedValue([item({ id: 'i1', name: '우유', list_id: 'inbox' })]);
@@ -315,6 +364,17 @@ describe('selection bar and hint', () => {
     await fireEvent.press(screen.getByRole('button', { name: '선택 취소' }));
     await waitFor(() => expect(screen.queryByText(/개 선택됨/)).toBeNull());
     expect(screen.getByPlaceholderText('항목 추가').props.editable).not.toBe(false);
+  });
+
+  it('does not show the hint when the list is empty', async () => {
+    items.mockResolvedValue([]);
+    await renderWithClient(<ListDetail />);
+    await waitFor(() => expect(client.getQueryData(qk.items('l1'))).toEqual([]));
+    await waitFor(() =>
+      expect(AsyncStorage.getItem).toHaveBeenCalledWith('hint.selectionMode.seen')
+    );
+    await act(async () => {});
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 
   it('dismisses the keyboard when selection mode starts', async () => {
