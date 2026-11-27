@@ -83,7 +83,15 @@ export function ItemRow({
     deleteRef.current = () => onDelete(item);
   });
   const restoreTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(restoreTimer.current), []);
+  // 줄이 이미 사라졌으면(낙관적 삭제로 언마운트) 되돌리기 타이머를 걸지 않는다.
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+      clearTimeout(restoreTimer.current);
+    },
+    []
+  );
   // 지우기를 시작한 줄은 되돌아오기 전까지 onDelete를 한 번만 부른다(밀린 휴지통 버튼이 손가락 밑에 남아 있어도).
   const deleting = useRef(false);
   useEffect(() => {
@@ -99,6 +107,7 @@ export function ItemRow({
 
   const deleteByFullSwipe = useCallback(() => {
     deleteOnce();
+    if (!alive.current) return;
     clearTimeout(restoreTimer.current);
     restoreTimer.current = setTimeout(() => {
       deleting.current = false;
@@ -109,7 +118,7 @@ export function ItemRow({
 
   // 휴지통 버튼: 지우기가 실패해 줄이 남아 있으면 잠시 뒤 다시 누를 수 있게 푼다.
   const deleteByButton = useCallback(() => {
-    if (!deleteOnce()) return;
+    if (!deleteOnce() || !alive.current) return;
     clearTimeout(restoreTimer.current);
     restoreTimer.current = setTimeout(() => {
       deleting.current = false;
@@ -155,7 +164,7 @@ export function ItemRow({
         if (!e.canceled && isPastFullSwipe(x, width)) {
           isOpen.set(false);
           translateX.set(
-            withTiming(-width, { duration: 160 }, (finished) => {
+            withTiming(-width, { duration: 160, reduceMotion: ReduceMotion.System }, (finished) => {
               if (finished) scheduleOnRN(deleteByFullSwipe);
             })
           );

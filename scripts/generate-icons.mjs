@@ -7,9 +7,9 @@ const OUT = 'assets/images/';
 const BRAND = 'assets/brand/';
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
 
-const CART = readFileSync(BRAND + 'cart.svg', 'utf8')
-  .match(/<svg[^>]*>([\s\S]*)<\/svg>/)[1]
-  .trim();
+const cartMatch = readFileSync(BRAND + 'cart.svg', 'utf8').match(/<svg[^>]*>([\s\S]*)<\/svg>/);
+if (!cartMatch) throw new Error(`${BRAND}cart.svg에서 <svg>…</svg> 내용을 찾지 못했어요`);
+const CART = cartMatch[1].trim();
 // 카트의 그림 중심(120 좌표계)
 const CX = 57;
 const CY = 61;

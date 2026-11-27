@@ -24,6 +24,7 @@ import { MoveSheet } from '@/src/items/MoveSheet';
 import { SELECTION_BAR_HEIGHT, SelectionBar } from '@/src/items/SelectionBar';
 import { SelectionHint } from '@/src/items/SelectionHint';
 import type { Item } from '@/src/items/item-api';
+import type { List } from '@/src/lists/list-api';
 import { sortItems } from '@/src/items/sort-items';
 import {
   useAddItem,
@@ -384,7 +385,10 @@ export default function ListDetail() {
           pendingMove.current = null;
           // 닫는 애니메이션 도중에 항목이 사라졌을 수 있으니 렌더 값이 아니라 지금 캐시를 본다.
           const current = queryClient.getQueryData<Item[]>(qk.items(listId));
-          if (id && current?.some((i) => i.id === id)) {
+          // 그사이 다른 목록이 모두 지워졌으면 빈 이동 시트를 열지 않는다.
+          const targets = queryClient.getQueryData<List[]>(qk.lists(familyId ?? ''));
+          const hasTarget = targets?.some((l) => l.id !== listId) ?? false;
+          if (id && hasTarget && current?.some((i) => i.id === id)) {
             setMoveIds([id]);
             setMode('move');
           }

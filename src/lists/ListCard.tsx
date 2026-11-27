@@ -21,10 +21,10 @@ export function moveId(ids: string[], from: number, to: number): string[] {
   return next;
 }
 
-const KIND_MARK = {
+const KIND_MARK: Record<Exclude<List['kind'], 'inbox'>, { icon: typeof Store; label: string }> = {
   store: { icon: Store, label: '마트' },
   online: { icon: Globe, label: '온라인' },
-} as const;
+};
 
 /** 끌기를 못 쓰는 VoiceOver·TalkBack 사용자를 위한 한 칸 옮기기. 옮길 수 없는 방향은 false. */
 export type MoveActions = { up: boolean; down: boolean; onMove: (delta: -1 | 1) => void };
@@ -41,7 +41,7 @@ export function ListCard({
   move?: MoveActions;
 }) {
   const inbox = list.kind === 'inbox';
-  const mark = inbox ? null : KIND_MARK[list.kind as 'store' | 'online'];
+  const mark = list.kind === 'inbox' ? null : KIND_MARK[list.kind];
   const actions = move
     ? [
         ...(move.up ? [{ name: 'moveUp', label: '위로 옮기기' }] : []),
