@@ -11,6 +11,11 @@ module.exports = {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
+        brand: {
+          DEFAULT: 'hsl(24 70% 55%)',
+          soft: 'hsl(26 72% 94%)',
+          border: 'hsl(25 73% 83%)',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         primary: {
