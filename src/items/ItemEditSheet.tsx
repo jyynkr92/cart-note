@@ -14,7 +14,8 @@ import { Text } from '@/components/ui/text';
 import { MAX_LENGTH, normalizeName } from '@/src/lib/text';
 import type { Item } from './item-api';
 
-type SaveInput = { id: string; name: string; note: string | null };
+/** name이 없으면 이름은 그대로 두고 메모만 고친다. */
+type SaveInput = { id: string; name?: string; note: string | null };
 
 type Props = {
   item: Item | null;
@@ -31,23 +32,28 @@ export function ItemEditSheet({ item, onClose, onSave, onMove, onClosed }: Props
   const open = item !== null;
   // 닫는 동안에는 닫기 전 항목을 그대로 보인다.
   const shown = useLastWhileOpen(item, open);
-  // 닫는 동안에도 버튼이 눌리므로 한 번 열 때 이동은 한 번만 받는다.
-  const moved = useRef(false);
+  // 닫는 동안에도 버튼이 눌리므로 한 번 열 때 저장과 이동 중 먼저 누른 하나만 받는다.
+  const acted = useRef(false);
   useEffect(() => {
-    if (open) moved.current = false;
+    if (open) acted.current = false;
   }, [open]);
+  const save = (input: SaveInput) => {
+    if (acted.current) return;
+    acted.current = true;
+    onSave(input);
+  };
   // edits가 있으면 이동 전에 먼저 저장한다(이동과 함께 한 번만).
   const move = onMove
     ? (it: Item, edits: SaveInput | null) => {
-        if (moved.current) return;
-        moved.current = true;
+        if (acted.current) return;
+        acted.current = true;
         if (edits) onSave(edits);
         onMove(it);
       }
     : undefined;
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} onClosed={onClosed}>
-      {shown ? <EditForm key={shown.id} item={shown} onSave={onSave} onMove={move} /> : null}
+      {shown ? <EditForm key={shown.id} item={shown} onSave={save} onMove={move} /> : null}
     </Sheet>
   );
 }
@@ -66,9 +72,14 @@ function EditForm({
   const trimmed = normalizeName(name);
   const normalizedNote = normalizeName(note);
 
-  // 이동할 때, 고친 이름·메모가 저장할 수 있는 값이면 함께 저장한다(저장과 같은 정리). 이름이 비었으면 원래 값 그대로 옮긴다.
-  const changed = trimmed !== item.name || normalizedNote !== (item.note ?? null);
-  const edits = trimmed && changed ? { id: item.id, name: trimmed, note: normalizedNote } : null;
+  // 이동할 때, 고친 이름·메모가 저장할 수 있는 값이면 함께 저장한다(저장과 같은 정리).
+  // 이름이 비었으면 이름은 원래 값 그대로 두고 메모만 저장한다.
+  const noteChanged = normalizedNote !== (item.note ?? null);
+  const nameChanged = !!trimmed && trimmed !== item.name;
+  const edits: SaveInput | null =
+    nameChanged || noteChanged
+      ? { id: item.id, ...(trimmed ? { name: trimmed } : {}), note: normalizedNote }
+      : null;
 
   return (
     <>

@@ -90,13 +90,13 @@ export function ItemRow({
   const restoreTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // 줄이 이미 사라졌으면(낙관적 삭제로 언마운트) 되돌리기 타이머를 걸지 않는다.
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
       clearTimeout(restoreTimer.current);
-    },
-    []
-  );
+    };
+  }, []);
   // 지우기를 시작한 줄은 되돌아오기 전까지 onDelete를 한 번만 부른다(밀린 휴지통 버튼이 손가락 밑에 남아 있어도).
   const deleting = useRef(false);
   useEffect(() => {
@@ -144,7 +144,7 @@ export function ItemRow({
   useAnimatedReaction(
     () => isOpen.get(),
     (now, prev) => {
-      if (now !== prev) scheduleOnRN(setOpen, now);
+      if (prev !== null && now !== prev) scheduleOnRN(setOpen, now);
     }
   );
 
@@ -191,11 +191,11 @@ export function ItemRow({
           );
           return;
         }
-        const open = target === 'open';
+        const shouldOpen = target === 'open';
         translateX.set(
-          withSpring(open ? -ACTION_WIDTH : 0, { ...SNAP_SPRING, velocity: e.velocityX })
+          withSpring(shouldOpen ? -ACTION_WIDTH : 0, { ...SNAP_SPRING, velocity: e.velocityX })
         );
-        isOpen.set(open);
+        isOpen.set(shouldOpen);
       },
     }),
     [selecting, dragStart, translateX, rowWidth, isOpen, deleteByFullSwipe]

@@ -85,7 +85,7 @@ describe('ItemEditSheet', () => {
     expect(onMove).toHaveBeenCalledTimes(1);
   });
 
-  it('moves without saving when the edited name is empty', async () => {
+  it('saves only the memo on move when the edited name is empty', async () => {
     const onSave = jest.fn();
     const onMove = jest.fn();
     await render(
@@ -94,8 +94,49 @@ describe('ItemEditSheet', () => {
     await fireEvent.changeText(screen.getByDisplayValue('A 이름'), '   ');
     await fireEvent.changeText(screen.getByDisplayValue('A 메모'), '바뀐 메모');
     await fireEvent.press(screen.getByRole('button', { name: '다른 목록으로 이동' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({ id: 'a', note: '바뀐 메모' });
+    expect(onMove).toHaveBeenCalledWith(itemA);
+  });
+
+  it('moves without saving when the name is empty and the memo is unchanged', async () => {
+    const onSave = jest.fn();
+    const onMove = jest.fn();
+    await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={onSave} onMove={onMove} />
+    );
+    await fireEvent.changeText(screen.getByDisplayValue('A 이름'), '   ');
+    await fireEvent.press(screen.getByRole('button', { name: '다른 목록으로 이동' }));
     expect(onSave).not.toHaveBeenCalled();
     expect(onMove).toHaveBeenCalledWith(itemA);
+  });
+
+  it('ignores 저장 after 이동 was pressed while the sheet closes', async () => {
+    const onSave = jest.fn();
+    const onMove = jest.fn();
+    await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={onSave} onMove={onMove} />
+    );
+    holdSheetDismissals();
+    await fireEvent.changeText(screen.getByDisplayValue('A 이름'), '새 이름');
+    await fireEvent.press(screen.getByRole('button', { name: '다른 목록으로 이동' }));
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores 이동 after 저장 was pressed while the sheet closes', async () => {
+    const onSave = jest.fn();
+    const onMove = jest.fn();
+    await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={onSave} onMove={onMove} />
+    );
+    holdSheetDismissals();
+    await fireEvent.changeText(screen.getByDisplayValue('A 이름'), '새 이름');
+    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
+    await fireEvent.press(screen.getByRole('button', { name: '다른 목록으로 이동' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onMove).not.toHaveBeenCalled();
   });
 
   it('does not save on move when nothing changed (whitespace only)', async () => {

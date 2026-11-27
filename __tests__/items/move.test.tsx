@@ -275,7 +275,7 @@ describe('move', () => {
     await renderWithClient(<ListDetail />);
     await longPress('우유');
     await fireEvent.press(await screen.findByRole('button', { name: '선택 항목 이동' }));
-    const target = await screen.findByRole('button', { name: '쿠팡' });
+    expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
     const release = holdSheetDismissals();
     items.mockResolvedValue([item({ id: 'i2', name: '빵' })]);
     await act(async () => {
@@ -284,7 +284,7 @@ describe('move', () => {
     await waitFor(() => expect(screen.queryByText(/개 선택됨/)).toBeNull());
     // 닫는 중에도 그려져 있는 목록 버튼을 누른다.
     expect(closingSheetCount()).toBe(1);
-    await fireEvent.press(screen.queryByRole('button', { name: '쿠팡' }) ?? target);
+    await fireEvent.press(screen.getByRole('button', { name: '쿠팡' }));
     await release();
     // mutation은 비동기로 나가므로 큐가 빌 때까지 기다린 뒤 확인한다.
     await waitFor(() => expect(client.isMutating()).toBe(0));
@@ -373,7 +373,9 @@ describe('selection bar and hint', () => {
     await waitFor(() =>
       expect(AsyncStorage.getItem).toHaveBeenCalledWith('hint.selectionMode.seen')
     );
-    await act(async () => {});
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(screen.queryByText(HINT)).toBeNull();
   });
 
@@ -458,6 +460,27 @@ describe('move from the edit sheet', () => {
     await waitFor(() => expect(client.getQueryData<Item[]>(qk.items('l1'))).toHaveLength(1));
     await release();
     expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
+    expect(moveItems).not.toHaveBeenCalled();
+  });
+
+  it('does not open the move sheet when every other list was removed while the edit sheet closed', async () => {
+    await renderWithClient(<ListDetail />);
+    await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
+    const move = await screen.findByRole('button', { name: '다른 목록으로 이동' });
+    const release = holdSheetDismissals();
+    await fireEvent.press(move);
+    lists.mockResolvedValue([list({ id: 'l1', name: '이마트' })]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.lists('g1') });
+    });
+    await waitFor(() => expect(client.getQueryData<List[]>(qk.lists('g1'))).toHaveLength(1));
+    // 닫는 시트의 내용은 그대로라서 화면으로는 알 수 없다. 새 목록으로 다시 그려지고 effect가 돌 때까지 비워 준다.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await release();
+    expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
+    expect(screen.queryByText('이동할 수 있는 목록이 없어요')).toBeNull();
     expect(moveItems).not.toHaveBeenCalled();
   });
 

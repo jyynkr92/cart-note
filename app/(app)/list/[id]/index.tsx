@@ -24,7 +24,6 @@ import { MoveSheet } from '@/src/items/MoveSheet';
 import { SELECTION_BAR_ESTIMATED_HEIGHT, SelectionBar } from '@/src/items/SelectionBar';
 import { SelectionHint } from '@/src/items/SelectionHint';
 import type { Item } from '@/src/items/item-api';
-import type { List } from '@/src/lists/list-api';
 import { sortItems } from '@/src/items/sort-items';
 import {
   useAddItem,
@@ -75,6 +74,12 @@ export default function ListDetail() {
   const [moveIds, setMoveIds] = useState<string[]>([]);
   // 편집 시트에서 이동을 누른 항목. 편집 시트가 다 닫힌 뒤에 이동 시트를 연다.
   const pendingMove = useRef<string | null>(null);
+  // 닫는 시트의 onClosed가 이동 버튼과 같은 값을 보도록 이동할 수 있는 목록 수를 ref에 둔다.
+  const moveTargetCount = useRef(0);
+  const otherListCount = (lists.data ?? []).filter((l) => l.id !== id).length;
+  useEffect(() => {
+    moveTargetCount.current = otherListCount;
+  });
   const [listName, setListName] = useState('');
   // 잰 선택 바 높이(아래 안전영역 포함). 재기 전에는 어림값을 쓴다.
   const [barHeight, setBarHeight] = useState<number | null>(null);
@@ -393,9 +398,7 @@ export default function ListDetail() {
           // 닫는 애니메이션 도중에 항목이 사라졌을 수 있으니 렌더 값이 아니라 지금 캐시를 본다.
           const current = queryClient.getQueryData<Item[]>(qk.items(listId));
           // 그사이 다른 목록이 모두 지워졌으면 빈 이동 시트를 열지 않는다.
-          const targets = queryClient.getQueryData<List[]>(qk.lists(familyId ?? ''));
-          const hasTarget = targets?.some((l) => l.id !== listId) ?? false;
-          if (id && hasTarget && current?.some((i) => i.id === id)) {
+          if (id && moveTargetCount.current > 0 && current?.some((i) => i.id === id)) {
             setMoveIds([id]);
             setMode('move');
           }
