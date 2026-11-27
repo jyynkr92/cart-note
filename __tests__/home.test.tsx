@@ -118,6 +118,13 @@ it('shows the inbox first, then lists by sort_order, with counts and the locatio
   expect(screen.getAllByText('📍')).toHaveLength(1);
 });
 
+it('hides 내 목록 when there are no lists besides the inbox', async () => {
+  lists.mockResolvedValue([list({ id: 'l0', name: '사야할것', kind: 'inbox' })]);
+  await renderWithClient(<Home />);
+  await screen.findByText('사야할것');
+  expect(screen.queryByText('내 목록')).toBeNull();
+});
+
 it('navigates to the list when a card is pressed', async () => {
   lists.mockResolvedValue([list({ id: 'l2', name: '이마트' })]);
   await renderWithClient(<Home />);
@@ -151,6 +158,12 @@ describe('reordering', () => {
     await screen.findByText('이마트');
     expect((reorderableData() as List[]).map((l) => l.id)).toEqual(['l1', 'l2', 'l3']);
     expect(names()).toEqual(['사야할것', '이마트', '쿠팡', '코스트코']);
+  });
+
+  it('labels the draggable lists 내 목록 below the inbox', async () => {
+    await renderWithClient(<Home />);
+    await screen.findByText('이마트');
+    expect(screen.getByText('내 목록')).toBeTruthy();
   });
 
   it('saves the full new order of non-inbox lists after a drop', async () => {

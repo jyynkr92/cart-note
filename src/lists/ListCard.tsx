@@ -1,4 +1,4 @@
-import { Globe, Store } from 'lucide-react-native';
+import { Globe, ShoppingBasket, Store } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -40,7 +40,8 @@ export function ListCard({
   onLongPress?: () => void;
   move?: MoveActions;
 }) {
-  const mark = list.kind === 'inbox' ? null : KIND_MARK[list.kind];
+  const inbox = list.kind === 'inbox';
+  const mark = inbox ? null : KIND_MARK[list.kind as 'store' | 'online'];
   const actions = move
     ? [
         ...(move.up ? [{ name: 'moveUp', label: '위로 옮기기' }] : []),
@@ -57,16 +58,32 @@ export function ListCard({
         if (e.nativeEvent.actionName === 'moveUp') move?.onMove(-1);
         else if (e.nativeEvent.actionName === 'moveDown') move?.onMove(1);
       }}>
-      <Card className="flex-row items-center justify-between px-4 py-4">
+      <Card
+        testID={inbox ? 'inbox-card' : undefined}
+        className={
+          inbox
+            ? 'flex-row items-center justify-between border-brand-border bg-brand-soft px-4 py-4 dark:border-brand/40 dark:bg-brand/15'
+            : 'flex-row items-center justify-between px-4 py-4'
+        }>
         <View className="flex-1 flex-row items-center gap-2">
+          {inbox ? <Icon as={ShoppingBasket} className="size-5 text-brand" /> : null}
           {mark ? (
             <View accessible accessibilityRole="image" accessibilityLabel={mark.label}>
               <Icon as={mark.icon} className="size-4 text-muted-foreground" />
             </View>
           ) : null}
-          <Text testID="list-card-name" className="text-base font-semibold">
-            {list.name}
-          </Text>
+          {inbox ? (
+            <View className="flex-1">
+              <Text testID="list-card-name" className="text-base font-semibold">
+                {list.name}
+              </Text>
+              <Text className="text-xs text-muted-foreground">장소 관계없이 사야할것 모음</Text>
+            </View>
+          ) : (
+            <Text testID="list-card-name" className="text-base font-semibold">
+              {list.name}
+            </Text>
+          )}
           {list.kind === 'store' && list.has_location ? <Text>📍</Text> : null}
         </View>
         <Text className="text-muted-foreground">{list.unfinished_count ?? 0}개 남음</Text>
