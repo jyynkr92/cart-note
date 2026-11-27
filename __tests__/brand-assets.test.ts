@@ -20,6 +20,15 @@ it.each(sizes)('%s is %p', (file, [w, h]) => {
   expect([view.getUint32(0), view.getUint32(4)]).toEqual([w, h]);
 });
 
+it.each([
+  'assets/images/splash-icon.png',
+  'assets/images/android-icon-foreground.png',
+  'assets/images/android-icon-monochrome.png',
+])('%s keeps its alpha channel (RGBA)', (file) => {
+  const b = fs.readFileSync(file);
+  expect(new Uint8Array(b.buffer, b.byteOffset)[25]).toBe(6);
+});
+
 it('uses the brand orange for the splash and the adaptive icon', () => {
   const app = JSON.parse(fs.readFileSync('app.json', 'utf8')).expo;
   const splash = app.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-splash-screen');
