@@ -10,7 +10,8 @@ it('uses the orange primary in light and dark', () => {
 });
 
 it('keeps global.css in step with THEME', () => {
-  const css: string = require('fs').readFileSync('global.css', 'utf8');
+  const fs = jest.requireActual('fs') as { readFileSync(p: string, enc: string): string };
+  const css = fs.readFileSync('global.css', 'utf8');
   expect(css).toMatch(/:root\s*{[^}]*--primary:\s*22 68% 43%;[^}]*--primary-foreground:\s*0 0% 100%;/);
   expect(css).toMatch(/\.dark:root\s*{[^}]*--primary:\s*24 70% 55%;[^}]*--primary-foreground:\s*0 0% 9%;/);
   expect(css.match(/--ring:\s*24 70% 55%;/g)).toHaveLength(2);
