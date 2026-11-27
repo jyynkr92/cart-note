@@ -276,6 +276,47 @@ describe('move', () => {
   });
 });
 
+describe('move from the edit sheet', () => {
+  const pressEdit = async () => {
+    await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
+    await fireEvent.press(await screen.findByRole('button', { name: '다른 목록으로 이동' }));
+  };
+
+  it('moves one item from the edit sheet after the sheet closes', async () => {
+    await renderWithClient(<ListDetail />);
+    await pressEdit();
+    expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '쿠팡' }));
+    await waitFor(() => expect(moveItems).toHaveBeenCalledWith('l2', ['i1'], 'l1'));
+    expect(updateItem).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull());
+  });
+
+  it('does not open the move sheet when the item vanished while the edit sheet closed', async () => {
+    await renderWithClient(<ListDetail />);
+    await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
+    const move = await screen.findByRole('button', { name: '다른 목록으로 이동' });
+    const release = holdSheetDismissals();
+    await fireEvent.press(move);
+    items.mockResolvedValue([item({ id: 'i2', name: '빵' })]);
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: qk.items('l1') });
+    });
+    await waitFor(() => expect(client.getQueryData<Item[]>(qk.items('l1'))).toHaveLength(1));
+    await release();
+    expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
+    expect(moveItems).not.toHaveBeenCalled();
+  });
+
+  it('hides the move button when there is no other list', async () => {
+    lists.mockResolvedValue([list({ id: 'l1', name: '이마트' })]);
+    await renderWithClient(<ListDetail />);
+    await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
+    await screen.findByPlaceholderText('항목 이름');
+    expect(screen.queryByRole('button', { name: '다른 목록으로 이동' })).toBeNull();
+  });
+});
+
 describe('delete selected', () => {
   it('deletes only after confirming, then leaves selection mode', async () => {
     await renderWithClient(<ListDetail />);

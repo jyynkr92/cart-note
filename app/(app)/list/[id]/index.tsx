@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Ellipsis } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,6 +33,7 @@ import {
   useToggleItem,
   useUpdateItem,
 } from '@/src/items/use-items';
+import { qk } from '@/src/lib/query-keys';
 import { MAX_LENGTH, normalizeName } from '@/src/lib/text';
 import { useSelection } from '@/src/items/use-selection';
 import { useTopInset } from '@/src/lib/use-top-inset';
@@ -48,6 +50,7 @@ export default function ListDetail() {
   const lists = useLists(familyId);
   const list = lists.data?.find((l) => l.id === id);
   const items = useItems(list?.id);
+  const queryClient = useQueryClient();
 
   const addItem = useAddItem();
   const toggleItem = useToggleItem();
@@ -62,6 +65,10 @@ export default function ListDetail() {
   const [text, setText] = useState('');
   const [editing, setEditing] = useState<Item | null>(null);
   const [mode, setMode] = useState<Mode>(null);
+  // 이동 시트가 옮길 항목 id. 선택 모드의 이동과 편집 시트의 이동이 함께 쓴다.
+  const [moveIds, setMoveIds] = useState<string[]>([]);
+  // 편집 시트에서 이동을 누른 항목. 편집 시트가 다 닫힌 뒤에 이동 시트를 연다.
+  const pendingMove = useRef<string | null>(null);
   const [listName, setListName] = useState('');
   // 삭제 직후 캐시에서 목록이 먼저 사라져도 "찾을 수 없어요"가 깜빡이지 않게 한다.
   const [deleting, setDeleting] = useState(false);
@@ -76,6 +83,8 @@ export default function ListDetail() {
   }, [itemIds?.join(','), retain]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     clearSelection();
+    setMoveIds([]);
+    pendingMove.current = null;
     setMode((m) => (m === 'move' || m === 'deleteSelected' ? null : m));
   }, [id, clearSelection]);
   // 선택이 비면(예: 실시간 삭제) 선택 항목용 이동/삭제 대화상자도 닫는다.
@@ -152,9 +161,12 @@ export default function ListDetail() {
   const moveTargets = (lists.data ?? []).filter((l) => l.id !== listId);
 
   function confirmMove(toListId: string) {
-    if (selectedIds.length > 0)
-      moveItems.mutate({ fromListId: listId, toListId, ids: selectedIds });
+    // 현재 목록에 아직 있는 항목만 보낸다.
+    const present = new Set((items.data ?? []).map((i) => i.id));
+    const ids = moveIds.filter((i) => present.has(i));
+    if (ids.length > 0) moveItems.mutate({ fromListId: listId, toListId, ids });
     selection.clear();
+    setMoveIds([]);
     setMode(null);
   }
 
@@ -199,7 +211,10 @@ export default function ListDetail() {
           <Button
             variant="ghost"
             accessibilityLabel="선택 항목 이동"
-            onPress={() => setMode('move')}>
+            onPress={() => {
+              setMoveIds(selectedIds);
+              setMode('move');
+            }}>
             <Text>이동</Text>
           </Button>
           <Button
@@ -332,6 +347,24 @@ export default function ListDetail() {
         onSave={(input) => {
           updateItem.mutate(input);
           setEditing(null);
+        }}
+        onMove={
+          moveTargets.length > 0
+            ? (it) => {
+                pendingMove.current = it.id;
+                setEditing(null);
+              }
+            : undefined
+        }
+        onClosed={() => {
+          const id = pendingMove.current;
+          pendingMove.current = null;
+          // 닫는 애니메이션 도중에 항목이 사라졌을 수 있으니 렌더 값이 아니라 지금 캐시를 본다.
+          const current = queryClient.getQueryData<Item[]>(qk.items(listId));
+          if (id && current?.some((i) => i.id === id)) {
+            setMoveIds([id]);
+            setMode('move');
+          }
         }}
       />
 

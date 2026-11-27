@@ -43,4 +43,44 @@ describe('ItemEditSheet', () => {
     await release();
     expect(screen.queryByDisplayValue('A 이름')).toBeNull();
   });
+
+  it('shows 다른 목록으로 이동 only when onMove is given and calls it with the shown item', async () => {
+    const onMove = jest.fn();
+    const onSave = jest.fn();
+    const { rerender } = await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={onSave} onMove={onMove} />
+    );
+    await fireEvent.press(screen.getByRole('button', { name: '다른 목록으로 이동' }));
+    expect(onMove).toHaveBeenCalledWith(itemA);
+    expect(onSave).not.toHaveBeenCalled();
+    await rerender(<ItemEditSheet item={null} onClose={jest.fn()} onSave={jest.fn()} />);
+    await rerender(<ItemEditSheet item={itemA} onClose={jest.fn()} onSave={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: '다른 목록으로 이동' })).toBeNull();
+  });
+
+  it('accepts one move press per opening (no double move while closing)', async () => {
+    const onMove = jest.fn();
+    await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={jest.fn()} onMove={onMove} />
+    );
+    holdSheetDismissals();
+    const button = screen.getByRole('button', { name: '다른 목록으로 이동' });
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes onClosed to the sheet once the close finishes', async () => {
+    const onClosed = jest.fn();
+    const { rerender } = await render(
+      <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={jest.fn()} onClosed={onClosed} />
+    );
+    const release = holdSheetDismissals();
+    await rerender(
+      <ItemEditSheet item={null} onClose={jest.fn()} onSave={jest.fn()} onClosed={onClosed} />
+    );
+    expect(onClosed).not.toHaveBeenCalled();
+    await release();
+    expect(onClosed).toHaveBeenCalledTimes(1);
+  });
 });
