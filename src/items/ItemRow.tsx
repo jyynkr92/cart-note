@@ -21,12 +21,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import type { Item } from './item-api';
-import { isPastFullSwipe } from './swipe-delete';
+import { ACTION_WIDTH, isPastFullSwipe, releaseTarget } from './swipe-delete';
 
-/** 짧게 밀어 열었을 때 드러나는 휴지통 영역 폭(pt). */
-const ACTION_WIDTH = 64;
-/** 놓을 때 속도를 얼마나 거리로 쳐 줄지(ReanimatedSwipeable과 같은 값). */
-const DRAG_TOSS = 0.05;
 /** 끝까지 밀어 지운 줄이 (지우기가 실패해) 그대로 남아 있으면 이만큼 뒤에 되돌린다(ms). */
 const RESTORE_AFTER_DELETE_MS = 1000;
 /** 열고 닫는 스냅(ReanimatedSwipeable 기본값과 같다). */
@@ -159,9 +155,9 @@ export function ItemRow({
       },
       onDeactivate: (e) => {
         'worklet';
-        const x = translateX.get();
         const width = rowWidth.get();
-        if (!e.canceled && isPastFullSwipe(x, width)) {
+        const target = releaseTarget(translateX.get(), e.velocityX, width, e.canceled);
+        if (target === 'delete') {
           isOpen.set(false);
           translateX.set(
             withTiming(-width, { duration: 160, reduceMotion: ReduceMotion.System }, (finished) => {
@@ -170,10 +166,11 @@ export function ItemRow({
           );
           return;
         }
-        const projected = x + DRAG_TOSS * e.velocityX;
-        const target = !e.canceled && projected < -ACTION_WIDTH / 2 ? -ACTION_WIDTH : 0;
-        translateX.set(withSpring(target, { ...SNAP_SPRING, velocity: e.velocityX }));
-        isOpen.set(target !== 0);
+        const open = target === 'open';
+        translateX.set(
+          withSpring(open ? -ACTION_WIDTH : 0, { ...SNAP_SPRING, velocity: e.velocityX })
+        );
+        isOpen.set(open);
       },
     }),
     [selecting, dragStart, translateX, rowWidth, isOpen, deleteByFullSwipe]
