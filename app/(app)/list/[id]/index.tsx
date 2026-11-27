@@ -21,6 +21,8 @@ import { useCurrentGroup } from '@/src/groups/use-groups';
 import { ItemEditSheet } from '@/src/items/ItemEditSheet';
 import { ItemRow } from '@/src/items/ItemRow';
 import { MoveSheet } from '@/src/items/MoveSheet';
+import { SelectionBar } from '@/src/items/SelectionBar';
+import { SelectionHint } from '@/src/items/SelectionHint';
 import type { Item } from '@/src/items/item-api';
 import { sortItems } from '@/src/items/sort-items';
 import {
@@ -33,6 +35,7 @@ import {
   useToggleItem,
   useUpdateItem,
 } from '@/src/items/use-items';
+import { useOnceHint } from '@/src/lib/once-hint';
 import { qk } from '@/src/lib/query-keys';
 import { MAX_LENGTH, normalizeName } from '@/src/lib/text';
 import { useSelection } from '@/src/items/use-selection';
@@ -75,6 +78,8 @@ export default function ListDetail() {
 
   const selection = useSelection();
   const { retain, clear: clearSelection } = selection;
+  const hint = useOnceHint('hint.selectionMode.seen');
+  const { dismiss: dismissHint } = hint;
   const itemIds = items.data?.map((i) => i.id);
 
   // 선택한 항목이 사라지면(예: 실시간 삭제) 선택에서 뺀다. 목록이 바뀌면 선택을 초기화한다.
@@ -91,6 +96,10 @@ export default function ListDetail() {
   useEffect(() => {
     if (!selection.active) setMode((m) => (m === 'move' || m === 'deleteSelected' ? null : m));
   }, [selection.active]);
+  // 선택 모드를 써 봤으면 첫 사용 안내는 다시 보이지 않는다.
+  useEffect(() => {
+    if (selection.active) dismissHint();
+  }, [selection.active, dismissHint]);
   // 하드웨어 뒤로가기는 선택 모드부터 끝낸다.
   useEffect(() => {
     if (!selection.active) return;
@@ -158,6 +167,12 @@ export default function ListDetail() {
     setText('');
   }
 
+  // 닫는 중인 편집 시트를 다른 항목으로 다시 열면 onClosed가 오지 않으므로, 앞 항목의 이동 예약을 버린다.
+  function editItem(it: Item) {
+    pendingMove.current = null;
+    setEditing(it);
+  }
+
   const moveTargets = (lists.data ?? []).filter((l) => l.id !== listId);
 
   function confirmMove(toListId: string) {
@@ -207,21 +222,6 @@ export default function ListDetail() {
           <Text className="flex-1 text-xl font-bold">{`${selectedIds.length}개 선택됨`}</Text>
           <Button variant="ghost" accessibilityLabel="선택 취소" onPress={selection.clear}>
             <Text>취소</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            accessibilityLabel="선택 항목 이동"
-            onPress={() => {
-              setMoveIds(selectedIds);
-              setMode('move');
-            }}>
-            <Text>이동</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            accessibilityLabel="선택 항목 삭제"
-            onPress={() => setMode('deleteSelected')}>
-            <Text className="text-destructive">삭제</Text>
           </Button>
         </View>
       ) : (
@@ -292,6 +292,10 @@ export default function ListDetail() {
         returnKeyType="done"
       />
 
+      {hint.visible && (items.data?.length ?? 0) > 0 && !selection.active ? (
+        <SelectionHint onDismiss={dismissHint} />
+      ) : null}
+
       {items.isPending && items.fetchStatus === 'paused' ? (
         <OfflineState />
       ) : items.isError && !items.data ? (
@@ -302,15 +306,16 @@ export default function ListDetail() {
         </View>
       ) : (
         <ScrollView
+          testID="item-list"
           className="mt-2"
-          contentContainerClassName="pb-6"
+          contentContainerStyle={{ paddingBottom: selection.active ? 96 : 24 }}
           keyboardShouldPersistTaps="handled">
           {open.map((i) => (
             <ItemRow
               key={i.id}
               item={i}
               onToggle={(it) => toggleItem.mutate({ item: it })}
-              onEdit={setEditing}
+              onEdit={editItem}
               onDelete={(it) => deleteItems.mutate({ listId, ids: [it.id] })}
               selecting={selection.active}
               selected={selection.selected.has(i.id)}
@@ -328,7 +333,7 @@ export default function ListDetail() {
                   key={i.id}
                   item={i}
                   onToggle={(it) => toggleItem.mutate({ item: it })}
-                  onEdit={setEditing}
+                  onEdit={editItem}
                   onDelete={(it) => deleteItems.mutate({ listId, ids: [it.id] })}
                   selecting={selection.active}
                   selected={selection.selected.has(i.id)}
@@ -340,6 +345,16 @@ export default function ListDetail() {
           ) : null}
         </ScrollView>
       )}
+
+      {selection.active ? (
+        <SelectionBar
+          onMove={() => {
+            setMoveIds(selectedIds);
+            setMode('move');
+          }}
+          onDelete={() => setMode('deleteSelected')}
+        />
+      ) : null}
 
       <ItemEditSheet
         item={editing}

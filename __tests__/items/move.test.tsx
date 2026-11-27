@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import type { ReactElement } from 'react';
 import ListDetail from '@/app/(app)/list/[id]/index';
 import { fetchMyFamilies, fetchFamilyMembers, type Family } from '@/src/groups/group-api';
@@ -10,7 +10,11 @@ import { deleteItems, fetchItems, moveItems, updateItem, type Item } from '@/src
 import { fetchLists, type List } from '@/src/lists/list-api';
 import { createQueryClient } from '@/src/lib/query-client';
 import { qk } from '@/src/lib/query-keys';
-import { closingSheetCount, holdSheetDismissals } from '@/test-utils/bottom-sheet';
+import {
+  closingSheetCount,
+  dismissSheetByUser,
+  holdSheetDismissals,
+} from '@/test-utils/bottom-sheet';
 import { disposeClient } from '@/test-utils/dispose-client';
 
 // 제스처는 시뮬레이션하지 않는다. 오른쪽 액션을 항상 그린다(비활성이면 renderRightActions가 없다).
@@ -276,6 +280,65 @@ describe('move', () => {
   });
 });
 
+const HINT = '항목을 길게 눌러 여러 개를 골라 옮기거나 지울 수 있어요';
+
+describe('selection bar and hint', () => {
+  it('shows 이동 and 삭제 at the bottom while selecting and only 취소 in the header', async () => {
+    await renderWithClient(<ListDetail />);
+    expect(screen.queryByRole('button', { name: '선택 항목 이동' })).toBeNull();
+    await longPress('우유');
+    await screen.findByText('1개 선택됨');
+    expect(screen.getByRole('button', { name: '선택 항목 이동' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '선택 항목 삭제' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '선택 취소' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '선택 취소' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '선택 항목 이동' })).toBeNull()
+    );
+  });
+
+  it('pads the item list while selecting so the bar does not cover the last item', async () => {
+    await renderWithClient(<ListDetail />);
+    await screen.findByText('우유');
+    const bottom = () => {
+      const style = StyleSheet.flatten(
+        screen.getByTestId('item-list').props.contentContainerStyle
+      );
+      return style?.paddingBottom as number;
+    };
+    const normal = bottom();
+    await longPress('우유');
+    await screen.findByText('1개 선택됨');
+    expect(bottom()).toBeGreaterThan(normal);
+  });
+
+  it('shows the long-press hint once, and hides it after dismiss', async () => {
+    await renderWithClient(<ListDetail />);
+    expect(await screen.findByText(HINT)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '안내 닫기' }));
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('hint.selectionMode.seen', '1');
+  });
+
+  it('hides the hint after entering selection mode', async () => {
+    await renderWithClient(<ListDetail />);
+    expect(await screen.findByText(HINT)).toBeTruthy();
+    await longPress('우유');
+    await screen.findByText('1개 선택됨');
+    await fireEvent.press(screen.getByRole('button', { name: '선택 취소' }));
+    await waitFor(() => expect(screen.queryByText(/개 선택됨/)).toBeNull());
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('hint.selectionMode.seen', '1');
+  });
+
+  it('does not show the hint when it was seen before', async () => {
+    await AsyncStorage.setItem('hint.selectionMode.seen', '1');
+    await renderWithClient(<ListDetail />);
+    await screen.findByText('우유');
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+});
+
 describe('move from the edit sheet', () => {
   const pressEdit = async () => {
     await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
@@ -304,6 +367,21 @@ describe('move from the edit sheet', () => {
     });
     await waitFor(() => expect(client.getQueryData<Item[]>(qk.items('l1'))).toHaveLength(1));
     await release();
+    expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
+    expect(moveItems).not.toHaveBeenCalled();
+  });
+
+  it('does not open the move sheet for A when the edit sheet is reopened for B mid-close', async () => {
+    await renderWithClient(<ListDetail />);
+    const edits = await screen.findAllByRole('button', { name: '편집' });
+    await fireEvent.press(edits[0]);
+    const move = await screen.findByRole('button', { name: '다른 목록으로 이동' });
+    const release = holdSheetDismissals();
+    await fireEvent.press(move);
+    await fireEvent.press(screen.getAllByRole('button', { name: '편집' })[1]);
+    await release();
+    expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
+    if (screen.queryByPlaceholderText('항목 이름')) await dismissSheetByUser();
     expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull();
     expect(moveItems).not.toHaveBeenCalled();
   });
