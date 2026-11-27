@@ -31,8 +31,29 @@ jest.mock('react-native-reanimated', () => {
     FadeOut: chain,
     ReduceMotion: { System: 'system' },
     Pressable,
+    // 밀어서 삭제(src/items/ItemRow.tsx)용. 애니메이션은 돌리지 않고 값만 둔다.
+    useSharedValue: (v: unknown) => {
+      let current = v;
+      return { get: () => current, set: (n: unknown) => void (current = n) };
+    },
+    useAnimatedStyle: () => ({}),
+    useAnimatedReaction: () => {},
+    withSpring: (v: unknown) => v,
+    withTiming: (v: unknown) => v,
   };
 });
+// 항목 줄의 밀어서 삭제 Pan 제스처(src/items/ItemRow.tsx)는 Jest에서 시뮬레이션하지 않는다(실제 모듈은 네이티브
+// 바인딩과 reanimated 전체가 필요하다). 감지기는 자식을 그대로 그리고, 제스처는 빈 값이다. 오른쪽 휴지통 버튼은
+// 항상 그려지므로 테스트는 접근 가능한 '삭제' 버튼을 눌러 지운다.
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: unknown }) => children,
+  usePanGesture: () => ({}),
+}));
+// 햅틱은 네이티브 모듈이라 Jest에서는 대체한다.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(),
+  ImpactFeedbackStyle: { Medium: 'medium' },
+}));
 jest.mock(
   'lucide-react-native',
   () => new Proxy({ __esModule: true }, { get: (t, k) => (k in t ? (t as any)[k] : () => null) })

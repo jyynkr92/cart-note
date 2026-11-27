@@ -17,20 +17,6 @@ import {
 } from '@/test-utils/bottom-sheet';
 import { disposeClient } from '@/test-utils/dispose-client';
 
-// 제스처는 시뮬레이션하지 않는다. 오른쪽 액션을 항상 그린다(비활성이면 renderRightActions가 없다).
-jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
-  const { View } = require('react-native');
-  return {
-    __esModule: true,
-    default: ({ children, renderRightActions }: any) => (
-      <View>
-        {children}
-        {renderRightActions?.()}
-      </View>
-    ),
-  };
-});
-
 let mockParams: { id: string } = { id: 'l1' };
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
