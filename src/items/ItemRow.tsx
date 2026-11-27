@@ -1,7 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { Pencil, Trash2 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   GestureDetector,
   type PanGestureConfig,
@@ -33,6 +39,9 @@ const SNAP_SPRING = {
   overshootClamping: true,
   reduceMotion: ReduceMotion.System,
 };
+
+/** 줄 본문의 접근성 동작(VoiceOver 로터/TalkBack 동작 메뉴). 휴지통 버튼과 같은 이름이다. */
+const DELETE_ACTIONS = [{ name: 'delete', label: '삭제' }];
 
 function fullSwipeHaptic() {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -130,6 +139,22 @@ export function ItemRow({
     if (selecting) close();
   }, [selecting, close]);
 
+  // 닫힌 줄의 휴지통은 화면 밖이라 VoiceOver/TalkBack에 보이지 않게 한다(지우기는 줄의 접근성 동작으로 한다).
+  const [open, setOpen] = useState(false);
+  useAnimatedReaction(
+    () => isOpen.get(),
+    (now, prev) => {
+      if (now !== prev) scheduleOnRN(setOpen, now);
+    }
+  );
+
+  const onAccessibilityAction = useCallback(
+    (e: AccessibilityActionEvent) => {
+      if (e.nativeEvent.actionName === 'delete') deleteByButton();
+    },
+    [deleteByButton]
+  );
+
   useAnimatedReaction(
     () => isPastFullSwipe(translateX.get(), rowWidth.get()),
     (now, prev) => {
@@ -199,7 +224,10 @@ export function ItemRow({
     <GestureDetector gesture={pan}>
       <View onLayout={onRowLayout} style={styles.container}>
         {selecting ? null : (
-          <Animated.View style={[styles.action, actionStyle]}>
+          <Animated.View
+            style={[styles.action, actionStyle]}
+            accessibilityElementsHidden={!open}
+            importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="삭제"
@@ -229,6 +257,8 @@ export function ItemRow({
               onLongPress={() => onLongPress?.(item)}
               accessibilityRole="button"
               accessibilityState={{ selected }}
+              accessibilityActions={selecting ? undefined : DELETE_ACTIONS}
+              onAccessibilityAction={selecting ? undefined : onAccessibilityAction}
               accessibilityHint={
                 selecting ? '눌러서 선택' : item.is_done ? '눌러서 완료 해제' : '눌러서 완료 표시'
               }>

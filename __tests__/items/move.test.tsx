@@ -183,7 +183,10 @@ describe('selection mode', () => {
     await longPress('우유');
     await screen.findByText('1개 선택됨');
     expect(screen.getByRole('checkbox', { name: '우유 완료' })).toBeDisabled();
-    expect(screen.queryAllByRole('button', { name: '삭제' })).toHaveLength(0);
+    expect(
+      screen.queryAllByRole('button', { name: '삭제', includeHiddenElements: true })
+    ).toHaveLength(0);
+    expect(screen.getByRole('button', { name: '우유' }).props.accessibilityActions).toBeUndefined();
     expect(updateItem).not.toHaveBeenCalled();
   });
 

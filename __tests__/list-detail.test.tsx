@@ -189,9 +189,20 @@ describe('items', () => {
   it('deletes from the trash icon action without showing a 삭제 text label', async () => {
     items.mockResolvedValue([item({ id: 'i1', name: '우유' })]);
     await renderWithClient(<ListDetail />);
-    const action = await screen.findByRole('button', { name: '삭제' });
+    // 닫힌 줄의 휴지통은 접근성 트리에 없고, 줄의 접근성 동작 '삭제'로 지운다.
+    const trash = await screen.findByRole('button', { name: '삭제', includeHiddenElements: true });
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
     expect(screen.queryByText('삭제')).toBeNull();
-    await fireEvent.press(action);
+    await fireEvent.press(trash);
+    await waitFor(() => expect(deleteItems).toHaveBeenCalledWith(['i1']));
+  });
+
+  it('deletes with the row 삭제 accessibility action', async () => {
+    items.mockResolvedValue([item({ id: 'i1', name: '우유' })]);
+    await renderWithClient(<ListDetail />);
+    await fireEvent(await screen.findByRole('button', { name: '우유' }), 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
     await waitFor(() => expect(deleteItems).toHaveBeenCalledWith(['i1']));
   });
 

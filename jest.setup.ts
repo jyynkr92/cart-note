@@ -43,8 +43,8 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 // 항목 줄의 밀어서 삭제 Pan 제스처(src/items/ItemRow.tsx)는 Jest에서 시뮬레이션하지 않는다(실제 모듈은 네이티브
-// 바인딩과 reanimated 전체가 필요하다). 감지기는 자식을 그대로 그리고, 제스처는 빈 값이다. 오른쪽 휴지통 버튼은
-// 항상 그려지므로 테스트는 접근 가능한 '삭제' 버튼을 눌러 지운다.
+// 바인딩과 reanimated 전체가 필요하다). 감지기는 자식을 그대로 그리고, 제스처는 빈 값이다. 줄은 늘 닫혀 있어
+// 휴지통 버튼은 접근성 트리에서 숨는다. 테스트는 줄의 접근성 동작 'delete'로 지운다.
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
   GestureHandlerRootView: ({ children }: { children: unknown }) => children,
