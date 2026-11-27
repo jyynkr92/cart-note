@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler, StyleSheet } from 'react-native';
+import { BackHandler, Keyboard, StyleSheet } from 'react-native';
+import { SELECTION_BAR_HEIGHT } from '@/src/items/SelectionBar';
 import type { ReactElement } from 'react';
 import ListDetail from '@/app/(app)/list/[id]/index';
 import { fetchMyFamilies, fetchFamilyMembers, type Family } from '@/src/groups/group-api';
@@ -287,15 +288,26 @@ describe('selection bar and hint', () => {
     await renderWithClient(<ListDetail />);
     await screen.findByText('우유');
     const bottom = () => {
-      const style = StyleSheet.flatten(
-        screen.getByTestId('item-list').props.contentContainerStyle
-      );
+      const style = StyleSheet.flatten(screen.getByTestId('item-list').props.contentContainerStyle);
       return style?.paddingBottom as number;
     };
     const normal = bottom();
     await longPress('우유');
     await screen.findByText('1개 선택됨');
+    // 바 높이 + 아래 안전영역(목 inset 0) + 여유 16.
+    expect(bottom()).toBe(SELECTION_BAR_HEIGHT + 0 + 16);
     expect(bottom()).toBeGreaterThan(normal);
+  });
+
+  it('dismisses the keyboard when selection mode starts', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await renderWithClient(<ListDetail />);
+    await screen.findByText('우유');
+    dismiss.mockClear();
+    await longPress('우유');
+    await screen.findByText('1개 선택됨');
+    expect(dismiss).toHaveBeenCalled();
+    dismiss.mockRestore();
   });
 
   it('shows the long-press hint once, and hides it after dismiss', async () => {
@@ -328,6 +340,8 @@ describe('selection bar and hint', () => {
 describe('move from the edit sheet', () => {
   const pressEdit = async () => {
     await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
+    // 이름을 고쳐도 이동은 편집 내용을 저장하지 않는다.
+    await fireEvent.changeText(await screen.findByPlaceholderText('항목 이름'), '새 이름');
     await fireEvent.press(await screen.findByRole('button', { name: '다른 목록으로 이동' }));
   };
 

@@ -47,6 +47,7 @@ jest.mock('react-native-reanimated', () => {
 // 항상 그려지므로 테스트는 접근 가능한 '삭제' 버튼을 눌러 지운다.
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: unknown }) => children,
+  GestureHandlerRootView: ({ children }: { children: unknown }) => children,
   usePanGesture: () => ({}),
 }));
 // 햅틱은 네이티브 모듈이라 Jest에서는 대체한다.

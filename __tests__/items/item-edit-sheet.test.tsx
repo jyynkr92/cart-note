@@ -58,7 +58,7 @@ describe('ItemEditSheet', () => {
     expect(screen.queryByRole('button', { name: '다른 목록으로 이동' })).toBeNull();
   });
 
-  it('accepts one move press per opening (no double move while closing)', async () => {
+  it('calls onMove once per opening even when the button is pressed twice', async () => {
     const onMove = jest.fn();
     await render(
       <ItemEditSheet item={itemA} onClose={jest.fn()} onSave={jest.fn()} onMove={onMove} />

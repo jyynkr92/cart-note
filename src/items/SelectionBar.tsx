@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 
+/** 바 자체의 높이(아래 안전영역 제외): pt-3(12) + 버튼 h-10(40) + 아래 여백 12 + 위 테두리 1. 목록 아래 여백이 이 값을 쓴다. */
+export const SELECTION_BAR_HEIGHT = 65;
+
 /** 선택 모드에서 화면 아래에 고정되는 이동/삭제 버튼. */
 export function SelectionBar({ onMove, onDelete }: { onMove: () => void; onDelete: () => void }) {
   const insets = useSafeAreaInsets();
@@ -21,7 +24,7 @@ export function SelectionBar({ onMove, onDelete }: { onMove: () => void; onDelet
       </Button>
       <Button
         variant="outline"
-        className="flex-1 flex-row gap-2"
+        className="flex-1 flex-row gap-2 border-destructive/30 bg-destructive/10 dark:bg-destructive/20"
         accessibilityLabel="선택 항목 삭제"
         onPress={onDelete}>
         <Icon as={Trash2} className="size-4 text-destructive" />

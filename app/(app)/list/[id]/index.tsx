@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Ellipsis } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import {
   ConfirmSheet,
@@ -21,7 +21,7 @@ import { useCurrentGroup } from '@/src/groups/use-groups';
 import { ItemEditSheet } from '@/src/items/ItemEditSheet';
 import { ItemRow } from '@/src/items/ItemRow';
 import { MoveSheet } from '@/src/items/MoveSheet';
-import { SelectionBar } from '@/src/items/SelectionBar';
+import { SELECTION_BAR_HEIGHT, SelectionBar } from '@/src/items/SelectionBar';
 import { SelectionHint } from '@/src/items/SelectionHint';
 import type { Item } from '@/src/items/item-api';
 import { sortItems } from '@/src/items/sort-items';
@@ -39,6 +39,7 @@ import { useOnceHint } from '@/src/lib/once-hint';
 import { qk } from '@/src/lib/query-keys';
 import { MAX_LENGTH, normalizeName } from '@/src/lib/text';
 import { useSelection } from '@/src/items/use-selection';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTopInset } from '@/src/lib/use-top-inset';
 import { useDeleteList, useLists, useRenameList } from '@/src/lists/use-lists';
 
@@ -48,6 +49,7 @@ export default function ListDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const paddingTop = useTopInset();
+  const insets = useSafeAreaInsets();
   const { family, loading } = useCurrentGroup();
   const familyId = family?.id ?? null;
   const lists = useLists(familyId);
@@ -98,7 +100,11 @@ export default function ListDetail() {
   }, [selection.active]);
   // 선택 모드를 써 봤으면 첫 사용 안내는 다시 보이지 않는다.
   useEffect(() => {
-    if (selection.active) dismissHint();
+    if (selection.active) {
+      dismissHint();
+      // 입력창이 포커스를 쥔 채 선택 모드가 되면 키보드가 아래 바를 가린다.
+      Keyboard.dismiss();
+    }
   }, [selection.active, dismissHint]);
   // 하드웨어 뒤로가기는 선택 모드부터 끝낸다.
   useEffect(() => {
@@ -308,7 +314,9 @@ export default function ListDetail() {
         <ScrollView
           testID="item-list"
           className="mt-2"
-          contentContainerStyle={{ paddingBottom: selection.active ? 96 : 24 }}
+          contentContainerStyle={{
+            paddingBottom: selection.active ? SELECTION_BAR_HEIGHT + insets.bottom + 16 : 24,
+          }}
           keyboardShouldPersistTaps="handled">
           {open.map((i) => (
             <ItemRow

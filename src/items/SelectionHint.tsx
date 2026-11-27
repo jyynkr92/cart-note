@@ -14,7 +14,7 @@ export function SelectionHint({ onDismiss }: { onDismiss: () => void }) {
       <Button
         variant="ghost"
         size="icon"
-        className="size-9"
+        className="size-11"
         accessibilityLabel="안내 닫기"
         onPress={onDismiss}>
         <Icon as={X} className="size-4" />

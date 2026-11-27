@@ -84,15 +84,37 @@ export function ItemRow({
   });
   const restoreTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(restoreTimer.current), []);
+  // 지우기를 시작한 줄은 되돌아오기 전까지 onDelete를 한 번만 부른다(밀린 휴지통 버튼이 손가락 밑에 남아 있어도).
+  const deleting = useRef(false);
+  useEffect(() => {
+    deleting.current = false;
+  }, [item.id]);
+
+  const deleteOnce = useCallback(() => {
+    if (deleting.current) return false;
+    deleting.current = true;
+    deleteRef.current();
+    return true;
+  }, []);
 
   const deleteByFullSwipe = useCallback(() => {
-    deleteRef.current();
+    deleteOnce();
     clearTimeout(restoreTimer.current);
     restoreTimer.current = setTimeout(() => {
+      deleting.current = false;
       translateX.set(withSpring(0, SNAP_SPRING));
       isOpen.set(false);
     }, RESTORE_AFTER_DELETE_MS);
-  }, [translateX, isOpen]);
+  }, [deleteOnce, translateX, isOpen]);
+
+  // 휴지통 버튼: 지우기가 실패해 줄이 남아 있으면 잠시 뒤 다시 누를 수 있게 푼다.
+  const deleteByButton = useCallback(() => {
+    if (!deleteOnce()) return;
+    clearTimeout(restoreTimer.current);
+    restoreTimer.current = setTimeout(() => {
+      deleting.current = false;
+    }, RESTORE_AFTER_DELETE_MS);
+  }, [deleteOnce]);
 
   const close = useCallback(() => {
     translateX.set(withSpring(0, SNAP_SPRING));
@@ -175,7 +197,7 @@ export function ItemRow({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="삭제"
-              onPress={() => onDelete(item)}
+              onPress={deleteByButton}
               className="flex-1 flex-row bg-destructive">
               <View className="w-16 items-center justify-center">
                 <Icon as={Trash2} className="size-5 text-white" />
