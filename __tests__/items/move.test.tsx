@@ -338,10 +338,10 @@ describe('selection bar and hint', () => {
 });
 
 describe('move from the edit sheet', () => {
-  const pressEdit = async () => {
+  const pressEdit = async (newName?: string) => {
     await fireEvent.press((await screen.findAllByRole('button', { name: '편집' }))[0]);
-    // 이름을 고쳐도 이동은 편집 내용을 저장하지 않는다.
-    await fireEvent.changeText(await screen.findByPlaceholderText('항목 이름'), '새 이름');
+    if (newName !== undefined)
+      await fireEvent.changeText(await screen.findByPlaceholderText('항목 이름'), newName);
     await fireEvent.press(await screen.findByRole('button', { name: '다른 목록으로 이동' }));
   };
 
@@ -351,8 +351,20 @@ describe('move from the edit sheet', () => {
     expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: '쿠팡' }));
     await waitFor(() => expect(moveItems).toHaveBeenCalledWith('l2', ['i1'], 'l1'));
+    // 고친 것이 없으면 저장하지 않는다.
     expect(updateItem).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('button', { name: '쿠팡' })).toBeNull());
+  });
+
+  it('saves the edited name before moving, then continues the move', async () => {
+    await renderWithClient(<ListDetail />);
+    await pressEdit(' 새 이름 ');
+    await waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith('i1', { name: '새 이름', note: null })
+    );
+    expect(await screen.findByRole('button', { name: '쿠팡' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: '쿠팡' }));
+    await waitFor(() => expect(moveItems).toHaveBeenCalledWith('l2', ['i1'], 'l1'));
   });
 
   it('does not open the move sheet when the item vanished while the edit sheet closed', async () => {

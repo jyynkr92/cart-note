@@ -14,11 +14,13 @@ import { Text } from '@/components/ui/text';
 import { MAX_LENGTH, normalizeName } from '@/src/lib/text';
 import type { Item } from './item-api';
 
+type SaveInput = { id: string; name: string; note: string | null };
+
 type Props = {
   item: Item | null;
   onClose: () => void;
-  onSave: (input: { id: string; name: string; note: string | null }) => void;
-  /** 있을 때만 '다른 목록으로 이동' 버튼을 보인다. 한 번 열 때 한 번만 불린다. */
+  onSave: (input: SaveInput) => void;
+  /** 있을 때만 '다른 목록으로 이동' 버튼을 보인다. 한 번 열 때 한 번만 불린다. 고친 이름·메모가 저장할 수 있는 값이면 그 직전에 onSave가 먼저 불린다. */
   onMove?: (item: Item) => void;
   /** 시트의 닫는 애니메이션이 끝난 뒤 불린다. */
   onClosed?: () => void;
@@ -34,10 +36,12 @@ export function ItemEditSheet({ item, onClose, onSave, onMove, onClosed }: Props
   useEffect(() => {
     if (open) moved.current = false;
   }, [open]);
+  // edits가 있으면 이동 전에 먼저 저장한다(이동과 함께 한 번만).
   const move = onMove
-    ? (it: Item) => {
+    ? (it: Item, edits: SaveInput | null) => {
         if (moved.current) return;
         moved.current = true;
+        if (edits) onSave(edits);
         onMove(it);
       }
     : undefined;
@@ -55,11 +59,16 @@ function EditForm({
 }: {
   item: Item;
   onSave: Props['onSave'];
-  onMove?: Props['onMove'];
+  onMove?: (item: Item, edits: SaveInput | null) => void;
 }) {
   const [name, setName] = useState(item.name);
   const [note, setNote] = useState(item.note ?? '');
   const trimmed = normalizeName(name);
+  const normalizedNote = normalizeName(note);
+
+  // 이동할 때, 고친 이름·메모가 저장할 수 있는 값이면 함께 저장한다(저장과 같은 정리). 이름이 비었으면 원래 값 그대로 옮긴다.
+  const changed = trimmed !== item.name || normalizedNote !== (item.note ?? null);
+  const edits = trimmed && changed ? { id: item.id, name: trimmed, note: normalizedNote } : null;
 
   return (
     <>
@@ -82,13 +91,11 @@ function EditForm({
       <SheetFooter>
         <Button
           disabled={!trimmed}
-          onPress={() =>
-            trimmed && onSave({ id: item.id, name: trimmed, note: normalizeName(note) })
-          }>
+          onPress={() => trimmed && onSave({ id: item.id, name: trimmed, note: normalizedNote })}>
           <Text>저장</Text>
         </Button>
         {onMove ? (
-          <Button variant="outline" onPress={() => onMove(item)}>
+          <Button variant="outline" onPress={() => onMove(item, edits)}>
             <Icon as={ArrowRightLeft} />
             <Text>다른 목록으로 이동</Text>
           </Button>
