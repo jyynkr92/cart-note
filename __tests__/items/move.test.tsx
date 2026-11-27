@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler, Keyboard, StyleSheet } from 'react-native';
-import { SELECTION_BAR_HEIGHT } from '@/src/items/SelectionBar';
 import type { ReactElement } from 'react';
 import ListDetail from '@/app/(app)/list/[id]/index';
 import { fetchMyFamilies, fetchFamilyMembers, type Family } from '@/src/groups/group-api';
@@ -297,9 +296,25 @@ describe('selection bar and hint', () => {
     const normal = bottom();
     await longPress('우유');
     await screen.findByText('1개 선택됨');
-    // 바 높이 + 아래 안전영역(목 inset 0) + 여유 16.
-    expect(bottom()).toBe(SELECTION_BAR_HEIGHT + 0 + 16);
+    // 처음 잴 때까지는 어림값으로도 바가 마지막 항목을 가리지 않게 띄운다.
     expect(bottom()).toBeGreaterThan(normal);
+    // 잰 바 높이(아래 안전영역 포함) + 여유 16.
+    await fireEvent(screen.getByTestId('selection-bar'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 100 } },
+    });
+    expect(bottom()).toBe(116);
+  });
+
+  it('disables the 항목 추가 input while selecting so the keyboard cannot come back', async () => {
+    await renderWithClient(<ListDetail />);
+    await screen.findByText('우유');
+    expect(screen.getByPlaceholderText('항목 추가').props.editable).not.toBe(false);
+    await longPress('우유');
+    await screen.findByText('1개 선택됨');
+    expect(screen.getByPlaceholderText('항목 추가').props.editable).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: '선택 취소' }));
+    await waitFor(() => expect(screen.queryByText(/개 선택됨/)).toBeNull());
+    expect(screen.getByPlaceholderText('항목 추가').props.editable).not.toBe(false);
   });
 
   it('dismisses the keyboard when selection mode starts', async () => {

@@ -90,12 +90,13 @@ function EditForm({
       />
       <SheetFooter>
         <Button
+          size="lg"
           disabled={!trimmed}
           onPress={() => trimmed && onSave({ id: item.id, name: trimmed, note: normalizedNote })}>
           <Text>저장</Text>
         </Button>
         {onMove ? (
-          <Button variant="outline" onPress={() => onMove(item, edits)}>
+          <Button size="lg" variant="outline" onPress={() => onMove(item, edits)}>
             <Icon as={ArrowRightLeft} />
             <Text>다른 목록으로 이동</Text>
           </Button>

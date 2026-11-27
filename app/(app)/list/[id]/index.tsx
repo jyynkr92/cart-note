@@ -21,7 +21,7 @@ import { useCurrentGroup } from '@/src/groups/use-groups';
 import { ItemEditSheet } from '@/src/items/ItemEditSheet';
 import { ItemRow } from '@/src/items/ItemRow';
 import { MoveSheet } from '@/src/items/MoveSheet';
-import { SELECTION_BAR_HEIGHT, SelectionBar } from '@/src/items/SelectionBar';
+import { SELECTION_BAR_ESTIMATED_HEIGHT, SelectionBar } from '@/src/items/SelectionBar';
 import { SelectionHint } from '@/src/items/SelectionHint';
 import type { Item } from '@/src/items/item-api';
 import type { List } from '@/src/lists/list-api';
@@ -76,6 +76,8 @@ export default function ListDetail() {
   // 편집 시트에서 이동을 누른 항목. 편집 시트가 다 닫힌 뒤에 이동 시트를 연다.
   const pendingMove = useRef<string | null>(null);
   const [listName, setListName] = useState('');
+  // 잰 선택 바 높이(아래 안전영역 포함). 재기 전에는 어림값을 쓴다.
+  const [barHeight, setBarHeight] = useState<number | null>(null);
   // 삭제 직후 캐시에서 목록이 먼저 사라져도 "찾을 수 없어요"가 깜빡이지 않게 한다.
   const [deleting, setDeleting] = useState(false);
 
@@ -297,6 +299,8 @@ export default function ListDetail() {
         // 'submit'이면 제출 후에도 키보드/포커스가 유지돼 연속으로 입력할 수 있다.
         submitBehavior="submit"
         returnKeyType="done"
+        // 선택 중에는 입력을 막아 키보드가 아래 선택 바를 다시 가리지 않게 한다.
+        editable={!selection.active}
       />
 
       {hint.visible && (items.data?.length ?? 0) > 0 && !selection.active ? (
@@ -316,7 +320,9 @@ export default function ListDetail() {
           testID="item-list"
           className="mt-2"
           contentContainerStyle={{
-            paddingBottom: selection.active ? SELECTION_BAR_HEIGHT + insets.bottom + 16 : 24,
+            paddingBottom: selection.active
+              ? (barHeight ?? SELECTION_BAR_ESTIMATED_HEIGHT + insets.bottom) + 16
+              : 24,
           }}
           keyboardShouldPersistTaps="handled">
           {open.map((i) => (
@@ -362,6 +368,7 @@ export default function ListDetail() {
             setMode('move');
           }}
           onDelete={() => setMode('deleteSelected')}
+          onHeight={setBarHeight}
         />
       ) : null}
 
