@@ -18,20 +18,6 @@ import { deleteList, fetchLists, renameList, type List } from '@/src/lists/list-
 import { createQueryClient } from '@/src/lib/query-client';
 import { disposeClient } from '@/test-utils/dispose-client';
 
-// 제스처 자체는 시뮬레이션하지 않는다. 오른쪽 액션을 항상 그려서 접근 가능한 버튼으로 누른다.
-jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
-  const { View } = require('react-native');
-  return {
-    __esModule: true,
-    default: ({ children, renderRightActions }: any) => (
-      <View>
-        {children}
-        {renderRightActions?.()}
-      </View>
-    ),
-  };
-});
-
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 let mockParams: { id: string } = { id: 'l1' };
@@ -200,10 +186,23 @@ describe('items', () => {
     expect(names).toEqual(['우유', '계란', '빵']);
   });
 
-  it('deletes through the swipe action', async () => {
+  it('deletes from the trash icon action without showing a 삭제 text label', async () => {
     items.mockResolvedValue([item({ id: 'i1', name: '우유' })]);
     await renderWithClient(<ListDetail />);
-    await fireEvent.press(await screen.findByRole('button', { name: '삭제' }));
+    // 닫힌 줄의 휴지통은 접근성 트리에 없고, 줄의 접근성 동작 '삭제'로 지운다.
+    const trash = await screen.findByRole('button', { name: '삭제', includeHiddenElements: true });
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+    expect(screen.queryByText('삭제')).toBeNull();
+    await fireEvent.press(trash);
+    await waitFor(() => expect(deleteItems).toHaveBeenCalledWith(['i1']));
+  });
+
+  it('deletes with the row 삭제 accessibility action', async () => {
+    items.mockResolvedValue([item({ id: 'i1', name: '우유' })]);
+    await renderWithClient(<ListDetail />);
+    await fireEvent(await screen.findByRole('button', { name: '우유' }), 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
     await waitFor(() => expect(deleteItems).toHaveBeenCalledWith(['i1']));
   });
 

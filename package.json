@@ -20,6 +20,7 @@
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.7",
     "expo-dev-client": "~58.0.18",
+    "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.16",
     "expo-location": "~58.0.20",
     "expo-notifications": "~58.1.8",
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
+    "@resvg/resvg-js": "^2.6.2",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
@@ -66,6 +68,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "icons": "node scripts/generate-icons.mjs",
     "test": "jest",
     "typecheck": "expo customize tsconfig.json && tsc --noEmit",
     "lint": "eslint . --max-warnings=22",

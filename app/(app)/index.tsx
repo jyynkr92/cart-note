@@ -198,6 +198,9 @@ export default function Home() {
                   <ListCard list={item} onPress={() => open(item.id)} />
                 </View>
               ))}
+              {shown.length > 0 ? (
+                <Text className="px-1 pb-2 text-sm font-medium text-muted-foreground">내 목록</Text>
+              ) : null}
             </>
           }
           ListFooterComponent={

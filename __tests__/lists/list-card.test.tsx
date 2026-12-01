@@ -53,3 +53,18 @@ describe('ListCard type mark', () => {
     expect(screen.queryByLabelText('온라인')).toBeNull();
   });
 });
+
+describe('ListCard inbox highlight', () => {
+  it('shows the inbox as a highlighted card with its description', async () => {
+    await render(
+      <ListCard list={list({ id: 'l0', name: '사야할것', kind: 'inbox' })} onPress={jest.fn()} />
+    );
+    expect(screen.getByText('장소 관계없이 사야할것 모음')).toBeTruthy();
+    expect(screen.getByTestId('inbox-card')).toBeTruthy();
+  });
+
+  it('does not show the inbox description on other lists', async () => {
+    await render(<ListCard list={list({ id: 'l1', name: '이마트' })} onPress={jest.fn()} />);
+    expect(screen.queryByText('장소 관계없이 사야할것 모음')).toBeNull();
+  });
+});
